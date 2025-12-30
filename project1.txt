@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sorting Visualizer</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(to right, #83a4d4, #b6fbff);
+      text-align: center;
+      padding: 20px;
+    }
+    h1 {
+      color: #333;
+    }
+    #controls {
+      margin-bottom: 20px;
+    }
+    #bar-container {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      height: 300px;
+      width: 90%;
+      margin: 20px auto;
+      border: 2px dashed #333;
+      background: #fff;
+      padding: 10px;
+    }
+    .bar {
+      background: #007bff;
+      width: 20px;
+      margin: 0 2px;
+      transition: height 0.3s ease;
+    }
+    #info {
+      margin-top: 20px;
+      font-size: 1.1rem;
+      background: #fff;
+      padding: 10px;
+      border-radius: 8px;
+      display: inline-block;
+    }
+    button, select, input {
+      padding: 10px;
+      margin: 8px;
+      border-radius: 5px;
+      border: 1px solid #333;
+      font-size: 1rem;
+    }
+    input {
+      width: 300px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Sorting Visualizer</h1>
+
+  <div id="controls">
+    <select id="algorithm">
+      <option>Radix Sort</option>
+      <option>Counting Sort</option>
+      <option>Bucket Sort</option>
+      <option>Selection Sort</option>
+      <option>Merge Sort</option>
+      <option>Bubble Sort</option>
+    </select>
+    <button onclick="startSorting()">Sort</button>
+    <button onclick="generateBars()">Random Array</button><br>
+    <input id="user-input" placeholder="Enter comma-separated numbers (e.g. 4,2,6,1)" />
+    <button onclick="setUserInput()">Set Custom Array</button>
+  </div>
+
+  <div id="bar-container"></div>
+  <div id="info"></div>
+
+  <script>
+    let arr = [];
+
+    function generateBars() {
+      arr = Array.from({ length: 30 }, () => Math.floor(Math.random() * 100));
+      renderBars(arr);
+    }
+
+    function setUserInput() {
+      const input = document.getElementById("user-input").value;
+      const numbers = input.split(',').map(x => parseInt(x.trim())).filter(x => !isNaN(x));
+      if (numbers.length > 0) {
+        arr = numbers;
+        renderBars(arr);
+      } else {
+        alert("Please enter a valid array.");
+      }
+    }
+
+    function renderBars(array) {
+      const container = document.getElementById('bar-container');
+      container.innerHTML = '';
+      for (let value of array) {
+        const bar = document.createElement('div');
+        bar.className = 'bar';
+        bar.style.height = `${value * 3}px`;
+        container.appendChild(bar);
+      }
+    }
+
+    async function updateUI(array) {
+      const bars = document.getElementsByClassName('bar');
+      for (let i = 0; i < array.length; i++) {
+        bars[i].style.height = `${array[i] * 3}px`;
+      }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+
+    async function bubbleSort(arr, updateUI) {
+      let comparisons = 0;
+      for (let i = 0; i < arr.length; i++) {
+        for (let j = 0; j < arr.length - i - 1; j++) {
+          comparisons++;
+          if (arr[j] > arr[j + 1]) {
+            [arr[j], arr[j + 1]] = [arr[j + 1], arr[j]];
+            await updateUI(arr);
+          }
+        }
+      }
+      return comparisons;
+    }
+
+    async function selectionSort(arr, updateUI) {
+      let comparisons = 0;
+      for (let i = 0; i < arr.length; i++) {
+        let minIdx = i;
+        for (let j = i + 1; j < arr.length; j++) {
+          comparisons++;
+          if (arr[j] < arr[minIdx]) {
+            minIdx = j;
+          }
+        }
+        [arr[i], arr[minIdx]] = [arr[minIdx], arr[i]];
+        await updateUI(arr);
+      }
+      return comparisons;
+    }
+
+    async function mergeSort(arr, updateUI) {
+      let comparisons = 0;
+
+      async function merge(left, right) {
+        let result = [], i = 0, j = 0;
+        while (i < left.length && j < right.length) {
+          comparisons++;
+          if (left[i] < right[j]) {
+            result.push(left[i++]);
+          } else {
+            result.push(right[j++]);
+          }
+        }
+        return result.concat(left.slice(i)).concat(right.slice(j));
+      }
+
+      async function sort(array) {
+        if (array.length < 2) return array;
+        const mid = Math.floor(array.length / 2);
+        const left = await sort(array.slice(0, mid));
+        const right = await sort(array.slice(mid));
+        const merged = await merge(left, right);
+        for (let i = 0; i < merged.length; i++) {
+          arr[i] = merged[i];
+          await updateUI([...arr]);
+        }
+        return merged;
+      }
+
+      await sort(arr);
+      return comparisons;
+    }
+
+    async function radixSort(arr, updateUI) {
+      let max = Math.max(...arr), exp = 1;
+      let comparisons = 0;
+      while (Math.floor(max / exp) > 0) {
+        let output = new Array(arr.length).fill(0);
+        let count = new Array(10).fill(0);
+        for (let i = 0; i < arr.length; i++) count[Math.floor(arr[i] / exp) % 10]++;
+        for (let i = 1; i < 10; i++) count[i] += count[i - 1];
+        for (let i = arr.length - 1; i >= 0; i--) {
+          const digit = Math.floor(arr[i] / exp) % 10;
+          output[--count[digit]] = arr[i];
+        }
+        for (let i = 0; i < arr.length; i++) {
+          arr[i] = output[i];
+          await updateUI(arr);
+        }
+        exp *= 10;
+      }
+      return comparisons;
+    }
+
+    async function countingSort(arr, updateUI) {
+      const max = Math.max(...arr);
+      const count = new Array(max + 1).fill(0);
+      let comparisons = 0;
+      for (let val of arr) count[val]++;
+      let i = 0;
+      for (let val = 0; val <= max; val++) {
+        while (count[val]-- > 0) {
+          arr[i++] = val;
+          await updateUI([...arr]);
+        }
+      }
+      return comparisons;
+    }
+
+    async function bucketSort(arr, updateUI) {
+      const n = arr.length;
+      let buckets = Array.from({ length: n }, () => []);
+      let comparisons = 0;
+      for (let i = 0; i < n; i++) {
+        let index = Math.floor(arr[i] * n / 100);
+        buckets[index].push(arr[i]);
+      }
+      arr.length = 0;
+      for (let bucket of buckets) {
+        bucket.sort((a, b) => {
+          comparisons++;
+          return a - b;
+        });
+        arr.push(...bucket);
+        await updateUI([...arr]);
+      }
+      return comparisons;
+    }
+
+    const algorithmInfo = {
+      'Radix Sort': { time: 'O(nk)', comparisons: false },
+      'Counting Sort': { time: 'O(n + k)', comparisons: false },
+      'Bucket Sort': { time: 'O(n + k)', comparisons: true },
+      'Selection Sort': { time: 'O(n^2)', comparisons: true },
+      'Merge Sort': { time: 'O(n log n)', comparisons: true },
+      'Bubble Sort': { time: 'O(n^2)', comparisons: true }
+    };
+
+    async function startSorting() {
+      const algo = document.getElementById('algorithm').value;
+      let comparisons = 0;
+
+      if (algo === 'Radix Sort') {
+        comparisons = await radixSort(arr, updateUI);
+      } else if (algo === 'Counting Sort') {
+        comparisons = await countingSort(arr, updateUI);
+      } else if (algo === 'Bucket Sort') {
+        comparisons = await bucketSort(arr, updateUI);
+      } else if (algo === 'Selection Sort') {
+        comparisons = await selectionSort(arr, updateUI);
+      } else if (algo === 'Merge Sort') {
+        comparisons = await mergeSort(arr, updateUI);
+      } else if (algo === 'Bubble Sort') {
+        comparisons = await bubbleSort(arr, updateUI);
+      }
+
+      const info = algorithmInfo[algo];
+      document.getElementById('info').innerHTML =
+        `<b>${algo}</b><br>Time Complexity: ${info.time}<br>` +
+        (info.comparisons ? `Comparisons: ${comparisons}` : '');
+    }
+
+    generateBars();
+  </script>
+</body>
+</html>
