@@ -100,8 +100,6 @@ This project is intentionally lightweight and uses standard web technologies.
 No frontend framework or external JavaScript library is required.
 
 
-```
-
 ### `index.html`
 
 Contains the structure of the application, including:
